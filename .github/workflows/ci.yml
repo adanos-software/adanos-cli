@@ -30,11 +30,14 @@ jobs:
         run: python -m build
 
       - name: Smoke install with pipx
+        env:
+          PIPX_HOME: ${{ runner.temp }}/adanos-pipx
+          PIPX_BIN_DIR: ${{ runner.temp }}/adanos-pipx/bin
+          PIPX_SHARED_LIBS: ${{ runner.temp }}/adanos-pipx/shared
         run: |
           python -m pip install pipx
-          python -m pipx ensurepath
-          python -m pip uninstall -y adanos-cli
           python -m pipx install dist/adanos_cli-*.whl
-          command -v adanos
+          export PATH="$PIPX_BIN_DIR:$PATH"
+          test "$(command -v adanos)" = "$PIPX_BIN_DIR/adanos"
           adanos --version
           adanos --output json capabilities

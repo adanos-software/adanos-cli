@@ -25,6 +25,7 @@ class EndpointSpec:
 PERIOD_PARAMS = ("from", "to", "days")
 TRENDING_PARAMS = (*PERIOD_PARAMS, "limit", "offset")
 TRENDING_TYPE_PARAMS = (*TRENDING_PARAMS, "type")
+SUBREDDIT_PARAMS = (*TRENDING_PARAMS, "subreddits")
 SEARCH_PARAMS = ("limit",)
 RAW_MENTION_PARAMS = (*PERIOD_PARAMS, "limit", "offset")
 
@@ -33,7 +34,7 @@ def _with_default(value: Any, default: Any) -> Any:
     return default if value is None else value
 
 
-def _period_kwargs(args: Namespace, *, default_days: int) -> dict[str, Any]:
+def _period_kwargs(args: Namespace, *, default_days: int | None) -> dict[str, Any]:
     from_value = getattr(args, "from_", None)
     to_value = getattr(args, "to", None)
     days = getattr(args, "days", None)
@@ -51,12 +52,12 @@ def _period_kwargs(args: Namespace, *, default_days: int) -> dict[str, Any]:
     return kwargs
 
 
-def _raw_get_json(client: Any, path: str) -> Any:
+def _raw_get_json(client: Any, path: str, **kwargs: Any) -> Any:
     sdk_client = getattr(client, "_client", None)
     get_httpx_client = getattr(sdk_client, "get_httpx_client", None)
     if not callable(get_httpx_client):
         raise CliUsageError("Endpoint requires an Adanos SDK client with raw HTTP support")
-    response = get_httpx_client().request("get", path)
+    response = get_httpx_client().request("get", path, **kwargs)
     response.raise_for_status()
     if not response.content:
         return None
@@ -99,6 +100,17 @@ def _require_symbols(args: Namespace) -> list[str]:
 
 
 # --- Reddit Stocks ---
+
+def _subreddit_history(client: Any, args: Namespace, path: str) -> Any:
+    params = _period_kwargs(args, default_days=None)
+    if "from_" in params:
+        params["from"] = params.pop("from_")
+    for option in ("limit", "offset", "subreddits"):
+        value = getattr(args, option, None)
+        if value is not None:
+            params[option] = value
+    return _raw_get_json(client, path, params=params)
+
 
 def _reddit_stocks_trending(client: Any, args: Namespace) -> Any:
     return client.reddit.trending(
@@ -488,6 +500,11 @@ ENDPOINTS: dict[str, EndpointSpec] = {
         "news-stocks.health", "/news/stocks/v1/health", "News stocks health", tuple(), tuple(), _news_stocks_health
     ),
     # Reddit Stocks
+    "reddit-stocks.trending.subreddits.tickers": EndpointSpec(
+        "reddit-stocks.trending.subreddits.tickers", "/reddit/stocks/v1/trending/subreddits/tickers",
+        "Daily Reddit tickers by subreddit", tuple(), SUBREDDIT_PARAMS,
+        lambda client, args: _subreddit_history(client, args, "/reddit/stocks/v1/trending/subreddits/tickers"),
+    ),
     "reddit-stocks.trending": EndpointSpec(
         "reddit-stocks.trending", "/reddit/stocks/v1/trending", "Trending Reddit stocks", tuple(), TRENDING_TYPE_PARAMS, _reddit_stocks_trending
     ),
@@ -527,6 +544,11 @@ ENDPOINTS: dict[str, EndpointSpec] = {
         "reddit-stocks.health", "/reddit/stocks/v1/health", "Reddit stocks health", tuple(), tuple(), _reddit_stocks_health
     ),
     # Reddit Crypto
+    "reddit-crypto.trending.subreddits.tokens": EndpointSpec(
+        "reddit-crypto.trending.subreddits.tokens", "/reddit/crypto/v1/trending/subreddits/tokens",
+        "Daily Reddit tokens by subreddit", tuple(), SUBREDDIT_PARAMS,
+        lambda client, args: _subreddit_history(client, args, "/reddit/crypto/v1/trending/subreddits/tokens"),
+    ),
     "reddit-crypto.trending": EndpointSpec(
         "reddit-crypto.trending", "/reddit/crypto/v1/trending", "Trending Reddit crypto tokens", tuple(), TRENDING_PARAMS, _reddit_crypto_trending
     ),
@@ -647,6 +669,8 @@ def invoke_endpoint(client: Any, endpoint_id: str, args: Namespace) -> Any:
         raise CliUsageError(f"Endpoint {endpoint_id} does not support --source")
     if getattr(args, "target", None) is not None and "target" not in spec.optional_params:
         raise CliUsageError(f"Endpoint {endpoint_id} does not support --target")
+    if getattr(args, "subreddits", None) is not None and "subreddits" not in spec.optional_params:
+        raise CliUsageError(f"Endpoint {endpoint_id} does not support --subreddits")
     return spec.invoke(client, args)
 
 

@@ -85,7 +85,7 @@ def test_endpoint_paths_cover_all_supported_platform_families() -> None:
 
 
 def test_endpoint_count_is_complete() -> None:
-    assert len(ENDPOINTS) == 53
+    assert len(ENDPOINTS) == 55
 
 
 def test_root_health_endpoint_spec_is_complete() -> None:
