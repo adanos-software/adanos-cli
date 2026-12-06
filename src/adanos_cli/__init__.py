@@ -1,4 +1,4 @@
 """Adanos CLI package."""
 
 __all__ = ["__version__"]
-__version__ = "1.35.0"
+__version__ = "1.36.0"
