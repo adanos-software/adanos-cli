@@ -9,7 +9,7 @@ It is built for three use cases:
 - analysts who want repeatable CLI workflows
 - agents and automation that need stable JSON output
 
-The CLI is versioned independently from the API backend. It supports API 1.55.0 at `https://api.adanos.com/docs` and uses the published Python SDK under the hood.
+The CLI is versioned independently from the API backend. It supports API 1.57.0 at `https://api.adanos.com/docs` and uses the published Python SDK under the hood.
 The default API host is `https://api.adanos.com`. Explicit `.org` or custom base URLs in saved settings, `ADANOS_BASE_URL`, or `--base-url` still take precedence.
 
 ## Install
@@ -228,7 +228,7 @@ adanos endpoint call sentiment.analyze --text "TSLA looks like a short squeeze s
 adanos endpoint call sentiment.analyze --text "Apple beats estimates while Tesla falls" --target Apple
 ```
 
-Polymarket uses Instrument Graph keys in API `1.55.0`: stocks, ADRs, and share classes of one company share a key; ETFs keep their own keys. Use `BRK`, `BNY`, or `EWG`, and keep venue suffixes returned by Search, such as `SAP.DE`. Find replacement keys with Search. For example, `BK` is now `BNY` and `DAX` is `EWG`. Stock detail and raw mentions return `404` for unknown keys and `503` when identity lookup is unavailable. Share classes such as `BRK.B` or `BRK-B`, cashtags, and unknown suffixes return `422`. Compare keeps unknown keys as zero-activity rows without a company name and does not rewrite aliases. A `null` compare `buzz_score` means unavailable data, not zero; `trend_history` can be absent. Raw `strike_price` is `null` for company-value or reported-figure thresholds, such as market capitalization or capex.
+Polymarket uses Instrument Graph keys in API `1.55.0`: stocks, ADRs, and share classes of one company share a key; ETFs keep their own keys. Use `BRK`, `BNY`, or `EWG`, and keep venue suffixes returned by Search, such as `SAP.DE`. Find replacement keys with Search. For example, `BK` is now `BNY` and `DAX` is `EWG`. Stock detail and raw mentions return `404` for unknown keys and `503` when identity lookup is unavailable. On detail and raw mentions, share classes such as `BRK.B` or `BRK-B`, cashtags, and unknown suffixes return `422`. Compare normalizes cashtags and keeps unknown keys as zero-activity rows without a company name. A `null` compare `buzz_score` means unavailable data, not zero; `trend_history` can be absent. Raw `strike_price` is `null` for company-value or reported-figure thresholds, such as market capitalization or capex.
 
 Polymarket endpoint output includes both `market_count` for selected-window breadth and `current_market_count` for live-only active-market breadth.
 For API `1.45.1+`, Polymarket `top_mentions` in stock detail output are representative sentiment evidence, not a liquidity leaderboard. When market status is available, the CLI shows `market_status` alongside the evidence. For API `1.46.0+`, human summaries prefer `daily_trend[].bullish_pct` and `daily_trend[].bearish_pct` over deprecated positive/negative/neutral count fields.
@@ -357,3 +357,18 @@ python3 scripts/generate_homebrew_formula.py \
 ## License
 
 MIT
+
+## Reddit subreddit history
+
+Each result represents one asset in one subreddit on one UTC day. Pass up to 25 comma-separated subreddit names. Use `limit` and `offset` to page through rows ordered by date, subreddit and asset. History before the first available UTC day returns HTTP 422.
+
+```bash
+adanos endpoint call reddit-stocks.trending.subreddits.tickers --from 2026-12-05 --to 2026-12-05 --subreddits wallstreetbets --limit 10
+adanos endpoint call reddit-crypto.trending.subreddits.tokens --from 2026-12-05 --to 2026-12-05 --subreddits cryptocurrency --limit 10
+```
+
+## API 1.57.0 behavior
+
+API 1.57.0 reports Buzz independently of sentiment. Compare Buzz within the same API version. Stored daily values can still use the earlier formula. Trending without qualifying rows returns an empty list. A null sentiment score or share means the API has no rating for that result. News can also return null scores and labels for individual mentions. Health counters can be null. X exposes `unique_authors` on trending, detail and compare. Reddit Crypto market sentiment exposes `active_symbols`, equal to `active_tickers`.
+
+Search accepts 1 to 100 characters and matches single characters against exact symbols only. The maximum pagination offset is 2,147,483,647. Raw mentions return HTTP 404 for unsupported Reddit or X assets. For temporary lookup failures, handle HTTP 503. News and Polymarket Compare return a zero-activity row for an invalid entry and accept cashtags.
