@@ -4,9 +4,15 @@ on:
   release:
     types:
       - published
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag to retry
+        required: true
+        type: string
 
 concurrency:
-  group: publish-pypi-${{ github.event.release.tag_name }}
+  group: publish-pypi-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
 jobs:
@@ -16,10 +22,25 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
+      - name: Verify published release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! printf '%s' "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Release tag must use SemVer and start with v."
+            exit 1
+          fi
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json tagName,isDraft,isPrerelease,publishedAt \
+            | jq -e --arg tag "$RELEASE_TAG" \
+              '.tagName == $tag and (.isDraft | not) and (.isPrerelease | not) and .publishedAt != null'
+
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -39,13 +60,7 @@ jobs:
           )
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-          TAG="${{ github.event.release.tag_name }}"
-          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+'; then
-            echo "Release tag must use SemVer and start with v. Got: $TAG"
-            exit 1
-          fi
-
-          TAG_VERSION="${TAG#v}"
+          TAG_VERSION="${RELEASE_TAG#v}"
           if [ "$TAG_VERSION" != "$VERSION" ]; then
             echo "Release tag version ($TAG_VERSION) does not match package version ($VERSION)."
             exit 1
@@ -66,10 +81,14 @@ jobs:
         run: python -m twine check dist/*
 
       - name: Smoke test built CLI package
+        env:
+          PIPX_HOME: ${{ runner.temp }}/adanos-pipx
+          PIPX_BIN_DIR: ${{ runner.temp }}/adanos-pipx/bin
+          PIPX_SHARED_LIBS: ${{ runner.temp }}/adanos-pipx/shared
         run: |
-          python -m pip uninstall -y adanos-cli || true
-          python -m pipx install dist/adanos_cli-*.whl --force
-          command -v adanos
+          python -m pipx install dist/adanos_cli-*.whl
+          export PATH="$PIPX_BIN_DIR:$PATH"
+          test "$(command -v adanos)" = "$PIPX_BIN_DIR/adanos"
           adanos --output json --version > /tmp/adanos-version.json
           adanos --output json capabilities > /tmp/adanos-capabilities.json
           python - <<'PY'
