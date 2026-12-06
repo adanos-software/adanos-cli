@@ -7,6 +7,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-12-06
+
+- Add daily subreddit history commands for Reddit Stocks and Reddit Crypto, with date, subreddit and pagination options.
+- Document the one-character search, pagination bounds and preferred Reddit Crypto `active_symbols` field.
+
 ## [1.35.0] - 2026-11-18
 
 ### Changed
