@@ -2345,7 +2345,9 @@ def _build_parser() -> argparse.ArgumentParser:
             "Examples:\n"
             "  adanos endpoint call root.health\n"
             "  adanos endpoint call reddit-stocks.trending --limit 10\n"
-            "  adanos endpoint call polymarket-stocks.stock --ticker TSLA\n"
+            "  adanos endpoint call news-stocks.stock --ticker SAP.DE\n"
+            "  adanos endpoint call polymarket-stocks.stock --ticker SPY\n"
+            "  News and Polymarket return the canonical ticker for a listing alias.\n"
             '  adanos endpoint call sentiment.analyze --text "Apple beats estimates" --target Apple\n'
         ),
     )

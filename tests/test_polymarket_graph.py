@@ -79,3 +79,23 @@ def test_polymarket_compare_preserves_graph_keys_and_nullable_metrics(api_server
     assert payload["data"]["stocks"][0]["buzz_score"] is None
     assert "company_name" not in payload["data"]["stocks"][0]
     assert parse_qs(urlparse(state["paths"][0]).query)["tickers"] == ["BNY,SAP.DE,BK"]
+
+
+@pytest.mark.parametrize(("endpoint", "alias", "key", "asset_type"), [
+    ("news-stocks", "PHG.US", "PHIA", "stock"),
+    ("polymarket-stocks", "SPY.US", "SPY", "etf"),
+])
+def test_stock_detail_keeps_alias_request_and_canonical_response(api_server, tmp_path, endpoint, alias, key, asset_type):
+    base_url, state = api_server
+    state["payload"] = {"ticker": key, "found": False, "type": asset_type}
+    result = run_cli(base_url, tmp_path, "endpoint", "call", f"{endpoint}.stock", "--ticker", alias, "--days", "1")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["data"] == state["payload"]
+    assert urlparse(state["paths"][0]).path == f"/{endpoint.split('-')[0]}/stocks/v1/stock/{alias}"
+
+
+def test_endpoint_help_documents_listing_aliases(api_server, tmp_path):
+    result = run_cli(api_server[0], tmp_path, "endpoint", "call", "--help")
+    assert result.returncode == 0
+    assert "news-stocks.stock --ticker SAP.DE" in result.stdout
+    assert "canonical ticker" in result.stdout

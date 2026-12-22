@@ -7,6 +7,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [1.36.1] - 2026-12-22
+
+- Show how to use listing aliases and read canonical tickers in `endpoint call --help`.
+- Cover country-qualified listings and canonical ticker responses on API 1.58.2.
+
 ## [1.36.0] - 2026-12-06
 
 - Add daily subreddit history commands for Reddit Stocks and Reddit Crypto, with date, subreddit and pagination options.

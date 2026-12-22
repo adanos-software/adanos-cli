@@ -9,7 +9,7 @@ It is built for three use cases:
 - analysts who want repeatable CLI workflows
 - agents and automation that need stable JSON output
 
-The CLI is versioned independently from the API backend. It supports API 1.57.0 at `https://api.adanos.com/docs` and uses the published Python SDK under the hood.
+The CLI is versioned independently from the API backend. It supports API 1.58.2 at `https://api.adanos.com/docs` and uses the published Python SDK under the hood.
 The default API host is `https://api.adanos.com`. Explicit `.org` or custom base URLs in saved settings, `ADANOS_BASE_URL`, or `--base-url` still take precedence.
 
 ## Install
@@ -366,6 +366,10 @@ Each result represents one asset in one subreddit on one UTC day. Pass up to 25 
 adanos endpoint call reddit-stocks.trending.subreddits.tickers --from 2026-12-05 --to 2026-12-05 --subreddits wallstreetbets --limit 10
 adanos endpoint call reddit-crypto.trending.subreddits.tokens --from 2026-12-05 --to 2026-12-05 --subreddits cryptocurrency --limit 10
 ```
+
+## API 1.58.2 compatibility
+
+News and Polymarket accept country-qualified listing symbols such as `SAP.DE` on detail, compare, and search. Use the canonical key in the response's `ticker` field for follow-up requests. Stock detail also returns `type` (`stock` or `etf`). Find replacement keys for retired suffixes with search. See the [country suffix list](https://adanos.com/ticker-database/country-suffixes/).
 
 ## API 1.57.0 behavior
 
