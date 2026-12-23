@@ -471,7 +471,7 @@ ENDPOINTS: dict[str, EndpointSpec] = {
         "news-stocks.trending.countries", "/news/stocks/v1/trending/countries", "Trending News countries", tuple(), (*TRENDING_PARAMS, "source"), _news_stocks_trending_countries
     ),
     "news-stocks.stock": EndpointSpec(
-        "news-stocks.stock", "/news/stocks/v1/stock/{ticker}", "Stock detail in News", ("ticker",), PERIOD_PARAMS, _news_stocks_stock
+        "news-stocks.stock", "/news/stocks/v1/stock/{ticker}", "News detail for a ticker or listing alias", ("ticker",), PERIOD_PARAMS, _news_stocks_stock
     ),
     "news-stocks.stock.mentions": EndpointSpec(
         "news-stocks.stock.mentions", "/news/stocks/v1/stock/{ticker}/mentions", "Raw News mentions for a stock", ("ticker",), RAW_MENTION_PARAMS, _news_stocks_mentions
@@ -628,7 +628,7 @@ ENDPOINTS: dict[str, EndpointSpec] = {
         "polymarket-stocks.trending.countries", "/polymarket/stocks/v1/trending/countries", "Trending Polymarket countries", tuple(), TRENDING_PARAMS, _polymarket_stocks_trending_countries
     ),
     "polymarket-stocks.stock": EndpointSpec(
-        "polymarket-stocks.stock", "/polymarket/stocks/v1/stock/{ticker}", "Polymarket detail for a Graph company or ETF key", ("ticker",), PERIOD_PARAMS, _polymarket_stocks_stock
+        "polymarket-stocks.stock", "/polymarket/stocks/v1/stock/{ticker}", "Polymarket detail for a ticker or listing alias", ("ticker",), PERIOD_PARAMS, _polymarket_stocks_stock
     ),
     "polymarket-stocks.stock.mentions": EndpointSpec(
         "polymarket-stocks.stock.mentions", "/polymarket/stocks/v1/stock/{ticker}/mentions", "Raw Polymarket snapshots for a Graph key", ("ticker",), RAW_MENTION_PARAMS, _polymarket_stocks_mentions
