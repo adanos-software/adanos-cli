@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from .utils import normalize_symbol
+
 _STOPWORDS = {
     "THE", "AND", "WITH", "FOR", "HOW", "DO", "DOES", "LOOK", "LOOKS", "WHAT", "PLEASE",
     "MANY", "USER", "USERS", "ABOUT", "TALK", "TALKING", "SHOW", "ME",
@@ -129,7 +131,7 @@ def _pick_briefing_profile(lower: str) -> str:
 
 
 def _is_common_crypto_symbol(symbol: str) -> bool:
-    return symbol.upper().replace("$", "") in _COMMON_CRYPTO_SYMBOLS
+    return normalize_symbol(symbol) in _COMMON_CRYPTO_SYMBOLS
 
 
 def is_common_crypto_symbol(symbol: str) -> bool:
@@ -138,7 +140,7 @@ def is_common_crypto_symbol(symbol: str) -> bool:
 
 
 def _canonical_crypto_symbol(token: str) -> str:
-    normalized = token.upper().replace("$", "")
+    normalized = normalize_symbol(token)
     return _CRYPTO_NAME_TO_SYMBOL.get(normalized, normalized)
 
 

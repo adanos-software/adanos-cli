@@ -89,13 +89,18 @@ def fmt_num(value: Any) -> str:
     return str(value)
 
 
+def normalize_symbol(value: str) -> str:
+    """Upper-case a symbol and drop one leading `$`. A `$` inside it stays: `MS$F` is not `MSF`."""
+    return value.strip().upper().removeprefix("$").strip()
+
+
 def csv_to_list(raw: str | None) -> list[str]:
     if raw is None:
         return []
     out: list[str] = []
     seen: set[str] = set()
     for part in raw.split(","):
-        token = part.strip().upper().replace("$", "")
+        token = normalize_symbol(part)
         if not token or token in seen:
             continue
         seen.add(token)

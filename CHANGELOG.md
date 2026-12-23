@@ -7,6 +7,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+- Keep a `$` inside a symbol. `MS$F` was sent as `MSF`, which is another symbol. A leading `$` is still dropped.
+
 ## [1.36.1] - 2026-12-22
 
 - Show how to use listing aliases and read canonical tickers in `endpoint call --help`.
