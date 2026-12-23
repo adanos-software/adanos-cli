@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .utils import fmt_num, short_error, to_plain
+from .utils import fmt_num, normalize_symbol, short_error, to_plain
 
 
 def _extract_api_error(data: Any) -> str | None:
@@ -139,7 +139,7 @@ def _period_metadata(days: int | None, from_: str | None, to: str | None, *, def
 
 
 def build_stock_report(client: Any, ticker: str, *, days: int | None, from_: str | None = None, to: str | None = None) -> dict[str, Any]:
-    symbol = ticker.upper().replace("$", "")
+    symbol = normalize_symbol(ticker)
     period = _period_kwargs(days, from_, to)
     return {
         "kind": "stock_report",
@@ -155,7 +155,7 @@ def build_stock_report(client: Any, ticker: str, *, days: int | None, from_: str
 
 
 def build_crypto_report(client: Any, symbol: str, *, days: int | None, from_: str | None = None, to: str | None = None) -> dict[str, Any]:
-    token = symbol.upper().replace("$", "")
+    token = normalize_symbol(symbol)
     period = _period_kwargs(days, from_, to)
     return {
         "kind": "crypto_report",
@@ -168,7 +168,7 @@ def build_crypto_report(client: Any, symbol: str, *, days: int | None, from_: st
 
 
 def build_crypto_compare_report(client: Any, symbols: list[str], *, days: int | None, from_: str | None = None, to: str | None = None) -> dict[str, Any]:
-    normalized = [s.upper().replace("$", "") for s in symbols if s.strip()]
+    normalized = [normalize_symbol(s) for s in symbols if s.strip()]
     period = _period_kwargs(days, from_, to)
     return {
         "kind": "crypto_compare",
@@ -179,7 +179,7 @@ def build_crypto_compare_report(client: Any, symbols: list[str], *, days: int | 
 
 
 def build_stock_compare_report(client: Any, tickers: list[str], *, days: int | None, from_: str | None = None, to: str | None = None) -> dict[str, Any]:
-    normalized = [s.upper().replace("$", "") for s in tickers if s.strip()]
+    normalized = [normalize_symbol(s) for s in tickers if s.strip()]
     period = _period_kwargs(days, from_, to)
     return {
         "kind": "stock_compare",

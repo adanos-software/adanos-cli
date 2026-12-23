@@ -60,7 +60,7 @@ from .summaries import (
 )
 from .tty import is_interactive, should_output_json, supports_color
 from .update_notifier import format_update_notice, get_update_payload
-from .utils import CliRuntimeError, CliUsageError, csv_to_list, fmt_num, print_err, print_json, to_plain, with_json_metadata
+from .utils import CliRuntimeError, CliUsageError, csv_to_list, fmt_num, normalize_symbol, print_err, print_json, to_plain, with_json_metadata
 from .watchlists import (
     delete_watchlist,
     get_watchlist,
@@ -3580,13 +3580,13 @@ def _score_stock_hit(query: str, row: dict[str, Any]) -> int:
 def _resolve_stock_ticker(client: Any, text: str, primary: str | None) -> tuple[str | None, str | None, str | None]:
     candidates: list[str] = []
     if primary:
-        candidates.append(primary.upper().replace("$", ""))
+        candidates.append(normalize_symbol(primary))
     candidates.extend(extract_terms(text))
 
     seen: set[str] = set()
     queries: list[str] = []
     for token in candidates:
-        normalized = token.strip().upper().replace("$", "")
+        normalized = normalize_symbol(token)
         if not normalized or normalized in seen:
             continue
         seen.add(normalized)
@@ -3606,7 +3606,7 @@ def _resolve_stock_ticker(client: Any, text: str, primary: str | None) -> tuple[
         return best[1], best[2], best[3]
 
     if primary:
-        fallback = primary.upper().replace("$", "").strip()
+        fallback = normalize_symbol(primary)
         if fallback and fallback.isalnum() and len(fallback) <= 10:
             return fallback, None, None
 
