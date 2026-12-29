@@ -1,4 +1,4 @@
-"""Run the CLI against a local HTTP server with API 1.55 response contracts."""
+"""Run the CLI against a local HTTP server with stock API response contracts."""
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -51,34 +51,34 @@ def run_cli(base_url, tmp_path, *args):
     return result
 
 
-@pytest.mark.parametrize("status,payload,message", [
-    (404, {"detail": {"error_code": "unsupported_ticker", "message": "Unsupported ticker BK."}}, "Unsupported ticker BK."),
-    (422, {"detail": [{"loc": ["path", "ticker"], "msg": "Invalid Graph key", "type": "string_pattern_mismatch"}]}, "Invalid Graph key"),
-    (503, {"detail": "Polymarket identity lookup unavailable"}, "Polymarket identity lookup unavailable"),
+@pytest.mark.parametrize("ticker,status,payload,message", [
+    ("PTY", 404, {"detail": {"error_code": "unsupported_ticker", "message": "Unsupported ticker PTY."}}, "Unsupported ticker PTY."),
+    ("BRK.B", 422, {"detail": [{"loc": ["path", "ticker"], "msg": "Invalid Graph key", "type": "string_pattern_mismatch"}]}, "Invalid Graph key"),
+    ("BRK", 503, {"detail": "Polymarket identity lookup unavailable"}, "Polymarket identity lookup unavailable"),
 ])
-def test_polymarket_errors_exit_nonzero_without_success_output(api_server, tmp_path, status, payload, message):
+def test_polymarket_errors_exit_nonzero_without_success_output(api_server, tmp_path, ticker, status, payload, message):
     base_url, state = api_server
     state.update(status=status, payload=payload)
-    result = run_cli(base_url, tmp_path, "endpoint", "call", "polymarket-stocks.stock.mentions", "--ticker", "BK")
+    result = run_cli(base_url, tmp_path, "endpoint", "call", "polymarket-stocks.stock.mentions", "--ticker", ticker)
     assert result.returncode != 0
     assert result.stdout == ""
     error = json.loads(result.stderr)
     assert message in error["error"]["message"]
-    assert urlparse(state["paths"][0]).path == "/polymarket/stocks/v1/stock/BK/mentions"
+    assert urlparse(state["paths"][0]).path == f"/polymarket/stocks/v1/stock/{ticker}/mentions"
 
 
 def test_polymarket_compare_preserves_graph_keys_and_nullable_metrics(api_server, tmp_path):
     base_url, state = api_server
-    row = {"ticker": "BK", "buzz_score": None, "trade_count": 0, "market_count": 0,
+    row = {"ticker": "PTY", "buzz_score": None, "trade_count": 0, "market_count": 0,
            "current_market_count": 0, "total_liquidity": 0.0, "trend_history": []}
     state["payload"] = {"period_days": 7, "stocks": [row]}
-    result = run_cli(base_url, tmp_path, "compare", "BNY", "SAP.DE", "BK", "--platform", "polymarket-stocks")
+    result = run_cli(base_url, tmp_path, "compare", "BNY", "SAP.DE", "PTY", "--platform", "polymarket-stocks")
     assert result.returncode == 0, result.stderr
     assert result.stderr == ""
     payload = json.loads(result.stdout)
     assert payload["data"]["stocks"][0]["buzz_score"] is None
     assert "company_name" not in payload["data"]["stocks"][0]
-    assert parse_qs(urlparse(state["paths"][0]).query)["tickers"] == ["BNY,SAP.DE,BK"]
+    assert parse_qs(urlparse(state["paths"][0]).query)["tickers"] == ["BNY,SAP.DE,PTY"]
 
 
 @pytest.mark.parametrize(("endpoint", "alias", "key", "asset_type"), [
@@ -98,4 +98,16 @@ def test_endpoint_help_documents_listing_aliases(api_server, tmp_path):
     result = run_cli(api_server[0], tmp_path, "endpoint", "call", "--help")
     assert result.returncode == 0
     assert "news-stocks.stock --ticker SAP.DE" in result.stdout
+    assert "x-stocks.compare --tickers GOOG,GOOGL" in result.stdout
     assert "canonical ticker" in result.stdout
+
+
+def test_x_compare_allows_fewer_results_than_inputs(api_server, tmp_path):
+    base_url, state = api_server
+    row = {"ticker": "GOOGL", "buzz_score": None, "mentions": 0, "unique_tweets": 0, "total_upvotes": 0}
+    state["payload"] = {"period_days": 1, "stocks": [row]}
+    result = run_cli(base_url, tmp_path, "endpoint", "call", "x-stocks.compare", "--tickers", "$GOOG,GOOGL", "--days", "1")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["data"] == state["payload"]
+    request, = state["paths"]
+    assert parse_qs(urlparse(request).query)["tickers"] == ["GOOG,GOOGL"]

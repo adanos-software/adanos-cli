@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from argparse import Namespace
 from typing import Any
 
 import pytest
 
+from adanos_cli.endpoints import invoke_endpoint
 from adanos_cli.main import _resolve_stock_ticker
 from adanos_cli.summaries import (
     build_crypto_compare_report,
@@ -13,7 +15,7 @@ from adanos_cli.summaries import (
     build_stock_compare_report,
     build_stock_report,
 )
-from adanos_cli.utils import csv_to_list
+from adanos_cli.utils import CliUsageError, csv_to_list
 
 
 class _Source:
@@ -62,3 +64,33 @@ def test_ticker_resolution_never_falls_back_to_a_symbol_without_its_inner_dollar
     assert _resolve_stock_ticker(_Client(), "MS$F", "MS$F") == (None, None, None)
     assert "MSF" not in queries
     assert _resolve_stock_ticker(_Client(), "$tsla", "$tsla")[0] == "TSLA"
+
+
+@pytest.mark.parametrize(("endpoint", "flag", "raw", "expected"), [
+    ("reddit-stocks.stock", "ticker", "$TSLA", "TSLA"),
+    ("reddit-crypto.token.mentions", "symbol", "$btc", "BTC"),
+    ("x-stocks.stock.explain", "ticker", "$SAP.DE", "SAP.DE"),
+    ("news-stocks.stock.mentions", "ticker", "MS$F", "MS$F"),
+    ("polymarket-stocks.stock", "ticker", "$$TSLA", "$TSLA"),
+    ("x-stocks.search", "q", "$tsla", "$tsla"),
+])
+def test_direct_endpoints_strip_one_prefix_only_for_asset_paths(endpoint, flag, raw, expected):
+    client = _Client()
+    invoke_endpoint(client, endpoint, Namespace(limit=None, offset=None, **{flag: raw}))
+    assert [v for src in vars(client).values() for v in src.sent.values()] == [expected]
+
+
+def test_empty_cashtag_is_not_a_path_segment():
+    with pytest.raises(CliUsageError, match="ticker"):
+        invoke_endpoint(_Client(), "x-stocks.stock", Namespace(ticker=" $ "))
+
+
+def test_stock_report_marks_an_invalid_x_share_class_as_an_error():
+    client = _Client()
+    client.x.stock = lambda *a, **kw: {"detail": [{"loc": ["path", "ticker"], "msg": "Invalid ticker"}]}
+
+    report = build_stock_report(client, "BRK.B", days=1)
+
+    assert report["reddit"]["ok"] is True
+    assert report["x"]["ok"] is False
+    assert report["x"]["error"] == "path.ticker: Invalid ticker"

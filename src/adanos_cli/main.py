@@ -60,6 +60,7 @@ from .summaries import (
 )
 from .tty import is_interactive, should_output_json, supports_color
 from .update_notifier import format_update_notice, get_update_payload
+from .utils import format_api_detail as _format_api_detail
 from .utils import CliRuntimeError, CliUsageError, csv_to_list, fmt_num, normalize_symbol, print_err, print_json, to_plain, with_json_metadata
 from .watchlists import (
     delete_watchlist,
@@ -1003,39 +1004,6 @@ def _format_endpoint_human_result(payload: dict[str, Any]) -> str:
 
     lines.append("Use --json or --output json for the full raw payload.")
     return "\n".join(lines)
-
-
-def _format_api_detail(detail: Any) -> str | None:
-    if isinstance(detail, str) and detail.strip():
-        return detail.strip()
-    if isinstance(detail, dict):
-        message = detail.get("message") or detail.get("error") or detail.get("msg")
-        if isinstance(message, str) and message.strip():
-            suffixes: list[str] = []
-            max_items = detail.get("max_items")
-            if isinstance(max_items, int):
-                suffixes.append(f"maximum: {max_items}")
-            available_since = detail.get("available_since")
-            if isinstance(available_since, str) and available_since.strip():
-                suffixes.append(f"available since: {available_since.strip()}")
-            suffix = f" ({'; '.join(suffixes)})" if suffixes else ""
-            return message.strip() + suffix
-    if isinstance(detail, list):
-        messages: list[str] = []
-        for item in detail:
-            if not isinstance(item, dict):
-                continue
-            loc = item.get("loc")
-            if isinstance(loc, list):
-                loc_text = ".".join(str(part) for part in loc)
-            else:
-                loc_text = str(loc) if loc is not None else ""
-            msg = item.get("msg") or item.get("message") or item.get("error")
-            if isinstance(msg, str) and msg.strip():
-                messages.append(f"{loc_text}: {msg.strip()}" if loc_text else msg.strip())
-        if messages:
-            return "; ".join(messages)
-    return None
 
 
 def _extract_api_error_payload_message(payload: Any) -> str | None:
@@ -2347,13 +2315,15 @@ def _build_parser() -> argparse.ArgumentParser:
             "  adanos endpoint call reddit-stocks.trending --limit 10\n"
             "  adanos endpoint call news-stocks.stock --ticker SAP.DE\n"
             "  adanos endpoint call polymarket-stocks.stock --ticker SPY\n"
-            "  News and Polymarket return the canonical ticker for a listing alias.\n"
+            "  adanos endpoint call x-stocks.compare --tickers GOOG,GOOGL\n"
             '  adanos endpoint call sentiment.analyze --text "Apple beats estimates" --target Apple\n'
+            "\nX, News and Polymarket return the canonical ticker. GOOG and GOOGL share one row.\n"
+            "Use BRK for Berkshire. The CLI drops one leading $ from tickers and symbols.\n"
         ),
     )
     p_ep_call.add_argument("endpoint_id", choices=sorted(ENDPOINTS.keys()))
-    p_ep_call.add_argument("--ticker")
-    p_ep_call.add_argument("--symbol")
+    p_ep_call.add_argument("--ticker", help="Stock or ETF ticker, e.g. TSLA or SAP.DE")
+    p_ep_call.add_argument("--symbol", help="Crypto symbol, e.g. BTC")
     p_ep_call.add_argument("--q", help="Search text, 1 to 100 characters. One character matches exact symbols.")
     p_ep_call.add_argument("--query")
     p_ep_call.add_argument("--text")

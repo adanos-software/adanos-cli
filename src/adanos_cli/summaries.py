@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .utils import fmt_num, normalize_symbol, short_error, to_plain
+from .utils import fmt_num, format_api_detail, normalize_symbol, short_error, to_plain
 
 
 def _extract_api_error(data: Any) -> str | None:
@@ -12,12 +12,10 @@ def _extract_api_error(data: Any) -> str | None:
         return None
 
     detail = data.get("detail")
-    if isinstance(detail, str) and detail.strip():
-        return detail.strip()
-    if isinstance(detail, dict):
-        detail_message = detail.get("message") or detail.get("error")
-        if isinstance(detail_message, str) and detail_message.strip():
-            return detail_message.strip()
+    message = format_api_detail(detail)
+    if message:
+        return message
+    if isinstance(detail, (dict, list)):
         return "API request failed"
 
     error = data.get("error")

@@ -9,7 +9,7 @@ from argparse import Namespace
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from .utils import CliUsageError, csv_to_list
+from .utils import CliUsageError, csv_to_list, normalize_symbol
 
 
 @dataclass(frozen=True)
@@ -79,8 +79,13 @@ def _raw_post_json(client: Any, path: str, payload: dict[str, Any]) -> Any:
 def _require_str(args: Namespace, *names: str) -> str:
     for name in names:
         value = getattr(args, name, None)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
+        if not isinstance(value, str):
+            continue
+        value = value.strip()
+        if name in {"ticker", "symbol"} and value.startswith("$"):
+            value = normalize_symbol(value)
+        if value:
+            return value
     joined = ", ".join(names)
     raise CliUsageError(f"Required parameter missing: {joined}")
 
@@ -589,7 +594,7 @@ ENDPOINTS: dict[str, EndpointSpec] = {
         "x-stocks.trending.countries", "/x/stocks/v1/trending/countries", "Trending X/Twitter countries", tuple(), TRENDING_PARAMS, _x_stocks_trending_countries
     ),
     "x-stocks.stock": EndpointSpec(
-        "x-stocks.stock", "/x/stocks/v1/stock/{ticker}", "Stock detail on X/Twitter", ("ticker",), PERIOD_PARAMS, _x_stocks_stock
+        "x-stocks.stock", "/x/stocks/v1/stock/{ticker}", "X/Twitter detail for a ticker or listing alias", ("ticker",), PERIOD_PARAMS, _x_stocks_stock
     ),
     "x-stocks.stock.mentions": EndpointSpec(
         "x-stocks.stock.mentions", "/x/stocks/v1/stock/{ticker}/mentions", "Raw X/Twitter mentions for a stock", ("ticker",), RAW_MENTION_PARAMS, _x_stocks_mentions
@@ -606,7 +611,7 @@ ENDPOINTS: dict[str, EndpointSpec] = {
         _x_stocks_search,
     ),
     "x-stocks.compare": EndpointSpec(
-        "x-stocks.compare", "/x/stocks/v1/compare", "Compare X/Twitter stocks", ("tickers",), PERIOD_PARAMS, _x_stocks_compare
+        "x-stocks.compare", "/x/stocks/v1/compare", "Compare X/Twitter stocks by company or ETF key", ("tickers",), PERIOD_PARAMS, _x_stocks_compare
     ),
     "x-stocks.market-sentiment": EndpointSpec(
         "x-stocks.market-sentiment", "/x/stocks/v1/market-sentiment", "Service-level X/Twitter market sentiment", tuple(), PERIOD_PARAMS, _x_stocks_market_sentiment

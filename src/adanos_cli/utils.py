@@ -81,6 +81,39 @@ def short_error(exc: Exception, *, max_len: int = 180) -> str:
     return text[: max_len - 3] + "..."
 
 
+def format_api_detail(detail: Any) -> str | None:
+    if isinstance(detail, str) and detail.strip():
+        return detail.strip()
+    if isinstance(detail, dict):
+        message = detail.get("message") or detail.get("error") or detail.get("msg")
+        if isinstance(message, str) and message.strip():
+            suffixes: list[str] = []
+            max_items = detail.get("max_items")
+            if isinstance(max_items, int):
+                suffixes.append(f"maximum: {max_items}")
+            available_since = detail.get("available_since")
+            if isinstance(available_since, str) and available_since.strip():
+                suffixes.append(f"available since: {available_since.strip()}")
+            suffix = f" ({'; '.join(suffixes)})" if suffixes else ""
+            return message.strip() + suffix
+    if isinstance(detail, list):
+        messages: list[str] = []
+        for item in detail:
+            if not isinstance(item, dict):
+                continue
+            loc = item.get("loc")
+            if isinstance(loc, list):
+                loc_text = ".".join(str(part) for part in loc)
+            else:
+                loc_text = str(loc) if loc is not None else ""
+            msg = item.get("msg") or item.get("message") or item.get("error")
+            if isinstance(msg, str) and msg.strip():
+                messages.append(f"{loc_text}: {msg.strip()}" if loc_text else msg.strip())
+        if messages:
+            return "; ".join(messages)
+    return None
+
+
 def fmt_num(value: Any) -> str:
     if value is None:
         return "n/a"
