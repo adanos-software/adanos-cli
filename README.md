@@ -373,7 +373,7 @@ X, News and Polymarket now use the same ticker for a company. A listing such as 
 
 - Use `BRK` for Berkshire on these three services. Share classes such as `BRK.B` return HTTP 422. Reddit Stocks still accepts share classes.
 - Listings work with or without a [country suffix](https://adanos.com/ticker-database/country-suffixes/), for example `SAP.DE`. Unknown or ambiguous symbols return 404 on detail and mentions. A temporary lookup failure returns 503.
-- Compare accepts up to ten entries. `GOOG` and `GOOGL` use two slots but share one result. Match by ticker instead of position.
+- Compare allows ten distinct spellings, ignoring case. `GOOG` and `goog` count once. `GOOG` and `GOOGL` count twice and share one result. Match rows by ticker.
 - The CLI drops one leading `$` from ticker and token arguments, including `endpoint call --ticker` and `--symbol`. It keeps the `$` in `MS$F`. The API rejects that spelling in a path and gives it a zero-activity row in a comparison. Search text stays unchanged.
 
 If you stored X tickers before API 1.60, search by company name to refresh them. For example, Airbus now uses `AIR.PA`. Refresh saved X history after the recount. Market Buzz now estimates the rest of the current UTC day from comparable weekdays or weekend days.

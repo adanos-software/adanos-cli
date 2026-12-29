@@ -111,3 +111,61 @@ def test_x_compare_allows_fewer_results_than_inputs(api_server, tmp_path):
     assert json.loads(result.stdout)["data"] == state["payload"]
     request, = state["paths"]
     assert parse_qs(urlparse(request).query)["tickers"] == ["GOOG,GOOGL"]
+
+
+@pytest.mark.parametrize(("platform", "path", "assets", "field", "row"), [
+    ("news-stocks", "/news/stocks/v1/compare", ["GOOG", "GOOGL"], "stocks",
+     {"ticker": "GOOGL", "buzz_score": None, "mentions": 0, "source_count": 0}),
+    ("reddit-stocks", "/reddit/stocks/v1/compare", ["MS$F", "MSFT"], "stocks",
+     {"ticker": "MS$F", "buzz_score": 0, "mentions": 0, "unique_posts": 0, "subreddit_count": 0, "total_upvotes": 0}),
+    ("reddit-crypto", "/reddit/crypto/v1/compare", ["BTC", "ETH"], "tokens",
+     {"symbol": "BTC", "buzz_score": None, "mentions": 0, "unique_posts": 0, "subreddit_count": 0, "total_upvotes": 0}),
+])
+def test_compare_handles_omitted_history_in_one_request(api_server, tmp_path, platform, path, assets, field, row):
+    base_url, state = api_server
+    state["payload"] = {"period_days": 1, field: [row]}
+    result = run_cli(base_url, tmp_path, "compare", *assets, "--platform", platform,
+                     "--from", "2026-12-01", "--to", "2026-12-01")
+    assert result.returncode == 0, result.stderr
+    item, = json.loads(result.stdout)["data"][field]
+    assert item["buzz_score"] == row["buzz_score"]
+    assert item.get("trend_history", []) == []
+    request, = state["paths"]
+    assert urlparse(request).path == path
+    key = "symbols" if field == "tokens" else "tickers"
+    assert parse_qs(urlparse(request).query) == {key: [",".join(assets)], "from": ["2026-12-01"], "to": ["2026-12-01"]}
+
+
+def test_cross_platform_compare_keeps_news_and_reddit_when_history_is_omitted(api_server, tmp_path):
+    base_url, state = api_server
+    row = {"ticker": "GOOGL", "buzz_score": None, "mentions": 0, "source_count": 0,
+           "unique_posts": 0, "subreddit_count": 0, "total_upvotes": 0}
+    state["payload"] = {"period_days": 1, "stocks": [row]}
+    result = run_cli(base_url, tmp_path, "compare", "GOOG", "GOOGL", "--asset", "stocks", "--days", "1")
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    for service in ("news", "reddit"):
+        assert report[service]["ok"] is True
+        assert report[service]["data"]["stocks"][0]["ticker"] == "GOOGL"
+    assert len(state["paths"]) == 4
+
+
+def test_cross_platform_compare_keeps_api_error_message(api_server, tmp_path):
+    base_url, state = api_server
+    state.update(status=503, payload={"detail": "Temporary lookup failure"})
+    result = run_cli(base_url, tmp_path, "compare", "GOOG", "GOOGL", "--asset", "stocks")
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["news"] == {"ok": False, "error": "Temporary lookup failure", "data": state["payload"]}
+    assert len(state["paths"]) == 4
+
+
+@pytest.mark.parametrize("extra", [[], ["--platform", "news-stocks"]])
+def test_compare_applies_cashtag_shorthand_once(api_server, tmp_path, extra):
+    base_url, state = api_server
+    state["payload"] = {"period_days": 1, "stocks": []}
+    result = run_cli(base_url, tmp_path, "compare", "$$GOOG,MS$F", "$TSLA", "tsla", "--days", "1", *extra)
+    assert result.returncode == 0, result.stderr
+    assert len(state["paths"]) == (1 if extra else 4)
+    for path in state["paths"]:
+        assert parse_qs(urlparse(path).query)["tickers"] == ["$GOOG,MS$F,TSLA"]

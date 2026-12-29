@@ -2663,6 +2663,7 @@ def _run_search(client: Any, args: Namespace) -> None:
 
 
 def _run_compare(client: Any, args: Namespace) -> None:
+    # Use normalized values for validation only. Each caller strips one leading $ itself.
     assets = _asset_values(args.assets)
     if len(assets) < 2:
         raise CliUsageError("Compare requires at least two assets")
@@ -2672,10 +2673,10 @@ def _run_compare(client: Any, args: Namespace) -> None:
     asset_type = _compare_asset_type(assets, args.asset)
     if args.platform is None:
         if asset_type == "crypto":
-            report = build_crypto_compare_report(client, assets, **_period_from_args(args))
+            report = build_crypto_compare_report(client, args.assets, **_period_from_args(args))
             formatter = format_crypto_compare_report
         else:
-            report = build_stock_compare_report(client, assets, **_period_from_args(args))
+            report = build_stock_compare_report(client, args.assets, **_period_from_args(args))
             formatter = format_stock_compare_report
         if args.json:
             _emit_json_report(report, command="compare", subcommand=asset_type)
@@ -2690,9 +2691,9 @@ def _run_compare(client: Any, args: Namespace) -> None:
     endpoint_id = f"{args.platform}.compare"
     call_args = Namespace(**vars(args))
     if args.platform == "reddit-crypto":
-        call_args.symbols = ",".join(assets)
+        call_args.symbols = ",".join(args.assets)
     else:
-        call_args.tickers = ",".join(assets)
+        call_args.tickers = ",".join(args.assets)
     _call_and_emit_endpoint(client, endpoint_id, call_args, json_mode=args.json, command="compare")
 
 

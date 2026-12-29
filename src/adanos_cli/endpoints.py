@@ -64,6 +64,18 @@ def _raw_get_json(client: Any, path: str, **kwargs: Any) -> Any:
     return response.json()
 
 
+def compare_assets(client: Any, source: str, values: list[str], **period: Any) -> Any:
+    """Read News and Reddit rows once, even with SDKs that require optional trend_history."""
+    if not callable(getattr(getattr(client, "_client", None), "get_httpx_client", None)):
+        return getattr(client, source).compare(values, **period)
+
+    endpoint = ENDPOINTS["reddit-crypto.compare" if source == "crypto" else f"{source}-stocks.compare"]
+    if "from_" in period:
+        period["from"] = period.pop("from_")
+    params = {endpoint.required_params[0]: ",".join(values), **period}
+    return _raw_get_json(client, endpoint.path, params=params)
+
+
 def _raw_post_json(client: Any, path: str, payload: dict[str, Any]) -> Any:
     sdk_client = getattr(client, "_client", None)
     get_httpx_client = getattr(sdk_client, "get_httpx_client", None)
@@ -168,7 +180,7 @@ def _reddit_stocks_search(client: Any, args: Namespace) -> Any:
 
 
 def _reddit_stocks_compare(client: Any, args: Namespace) -> Any:
-    return client.reddit.compare(_require_tickers(args), **_period_kwargs(args, default_days=7))
+    return compare_assets(client, "reddit", _require_tickers(args), **_period_kwargs(args, default_days=7))
 
 
 def _reddit_stocks_market_sentiment(client: Any, args: Namespace) -> Any:
@@ -241,10 +253,7 @@ def _news_stocks_search(client: Any, args: Namespace) -> Any:
 
 
 def _news_stocks_compare(client: Any, args: Namespace) -> Any:
-    return client.news.compare(
-        _require_tickers(args),
-        **_period_kwargs(args, default_days=7),
-    )
+    return compare_assets(client, "news", _require_tickers(args), **_period_kwargs(args, default_days=7))
 
 
 def _news_stocks_market_sentiment(client: Any, args: Namespace) -> Any:
@@ -291,7 +300,7 @@ def _reddit_crypto_search(client: Any, args: Namespace) -> Any:
 
 
 def _reddit_crypto_compare(client: Any, args: Namespace) -> Any:
-    return client.crypto.compare(_require_symbols(args), **_period_kwargs(args, default_days=7))
+    return compare_assets(client, "crypto", _require_symbols(args), **_period_kwargs(args, default_days=7))
 
 
 def _reddit_crypto_market_sentiment(client: Any, args: Namespace) -> Any:
