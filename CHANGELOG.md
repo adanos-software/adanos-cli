@@ -7,8 +7,17 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [1.36.2] - 2026-12-30
+
 ### Fixed
-- Keep a `$` inside a symbol. `MS$F` was sent as `MSF`, which is another symbol. A leading `$` is still dropped.
+
+- Keep the dollar sign inside a symbol. Earlier versions sent `MS$F` as `MSF`, which is a different symbol. Direct ticker and token requests and the `compare` command now remove only one leading `$`. Search text stays unchanged.
+- News and Reddit comparisons work when the API omits daily history, including with older supported Python SDKs. Reddit Crypto now makes one request per comparison.
+- Cross-platform reports show validation errors for the affected source and keep the other results.
+
+### API 1.60.1
+
+- The CLI help now explains listing aliases. For example, `adanos compare GOOG GOOGL --platform x-stocks` can return one `GOOGL` row.
 
 ## [1.36.1] - 2026-12-22
 
