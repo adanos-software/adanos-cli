@@ -9,7 +9,7 @@ from argparse import Namespace
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from .utils import CliUsageError, csv_to_list
+from .utils import CliUsageError, csv_to_list, normalize_symbol
 
 
 @dataclass(frozen=True)
@@ -64,6 +64,18 @@ def _raw_get_json(client: Any, path: str, **kwargs: Any) -> Any:
     return response.json()
 
 
+def compare_assets(client: Any, source: str, values: list[str], **period: Any) -> Any:
+    """Read News and Reddit rows once, even with SDKs that require optional trend_history."""
+    if not callable(getattr(getattr(client, "_client", None), "get_httpx_client", None)):
+        return getattr(client, source).compare(values, **period)
+
+    endpoint = ENDPOINTS["reddit-crypto.compare" if source == "crypto" else f"{source}-stocks.compare"]
+    if "from_" in period:
+        period["from"] = period.pop("from_")
+    params = {endpoint.required_params[0]: ",".join(values), **period}
+    return _raw_get_json(client, endpoint.path, params=params)
+
+
 def _raw_post_json(client: Any, path: str, payload: dict[str, Any]) -> Any:
     sdk_client = getattr(client, "_client", None)
     get_httpx_client = getattr(sdk_client, "get_httpx_client", None)
@@ -79,8 +91,13 @@ def _raw_post_json(client: Any, path: str, payload: dict[str, Any]) -> Any:
 def _require_str(args: Namespace, *names: str) -> str:
     for name in names:
         value = getattr(args, name, None)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
+        if not isinstance(value, str):
+            continue
+        value = value.strip()
+        if name in {"ticker", "symbol"} and value.startswith("$"):
+            value = normalize_symbol(value)
+        if value:
+            return value
     joined = ", ".join(names)
     raise CliUsageError(f"Required parameter missing: {joined}")
 
@@ -163,7 +180,7 @@ def _reddit_stocks_search(client: Any, args: Namespace) -> Any:
 
 
 def _reddit_stocks_compare(client: Any, args: Namespace) -> Any:
-    return client.reddit.compare(_require_tickers(args), **_period_kwargs(args, default_days=7))
+    return compare_assets(client, "reddit", _require_tickers(args), **_period_kwargs(args, default_days=7))
 
 
 def _reddit_stocks_market_sentiment(client: Any, args: Namespace) -> Any:
@@ -236,10 +253,7 @@ def _news_stocks_search(client: Any, args: Namespace) -> Any:
 
 
 def _news_stocks_compare(client: Any, args: Namespace) -> Any:
-    return client.news.compare(
-        _require_tickers(args),
-        **_period_kwargs(args, default_days=7),
-    )
+    return compare_assets(client, "news", _require_tickers(args), **_period_kwargs(args, default_days=7))
 
 
 def _news_stocks_market_sentiment(client: Any, args: Namespace) -> Any:
@@ -286,7 +300,7 @@ def _reddit_crypto_search(client: Any, args: Namespace) -> Any:
 
 
 def _reddit_crypto_compare(client: Any, args: Namespace) -> Any:
-    return client.crypto.compare(_require_symbols(args), **_period_kwargs(args, default_days=7))
+    return compare_assets(client, "crypto", _require_symbols(args), **_period_kwargs(args, default_days=7))
 
 
 def _reddit_crypto_market_sentiment(client: Any, args: Namespace) -> Any:
@@ -589,7 +603,7 @@ ENDPOINTS: dict[str, EndpointSpec] = {
         "x-stocks.trending.countries", "/x/stocks/v1/trending/countries", "Trending X/Twitter countries", tuple(), TRENDING_PARAMS, _x_stocks_trending_countries
     ),
     "x-stocks.stock": EndpointSpec(
-        "x-stocks.stock", "/x/stocks/v1/stock/{ticker}", "Stock detail on X/Twitter", ("ticker",), PERIOD_PARAMS, _x_stocks_stock
+        "x-stocks.stock", "/x/stocks/v1/stock/{ticker}", "X/Twitter detail for a ticker or listing alias", ("ticker",), PERIOD_PARAMS, _x_stocks_stock
     ),
     "x-stocks.stock.mentions": EndpointSpec(
         "x-stocks.stock.mentions", "/x/stocks/v1/stock/{ticker}/mentions", "Raw X/Twitter mentions for a stock", ("ticker",), RAW_MENTION_PARAMS, _x_stocks_mentions
@@ -606,7 +620,7 @@ ENDPOINTS: dict[str, EndpointSpec] = {
         _x_stocks_search,
     ),
     "x-stocks.compare": EndpointSpec(
-        "x-stocks.compare", "/x/stocks/v1/compare", "Compare X/Twitter stocks", ("tickers",), PERIOD_PARAMS, _x_stocks_compare
+        "x-stocks.compare", "/x/stocks/v1/compare", "Compare X/Twitter stocks by company or ETF key", ("tickers",), PERIOD_PARAMS, _x_stocks_compare
     ),
     "x-stocks.market-sentiment": EndpointSpec(
         "x-stocks.market-sentiment", "/x/stocks/v1/market-sentiment", "Service-level X/Twitter market sentiment", tuple(), PERIOD_PARAMS, _x_stocks_market_sentiment

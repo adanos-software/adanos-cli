@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from .utils import fmt_num, normalize_symbol, short_error, to_plain
+import httpx
+
+from .endpoints import compare_assets
+from .utils import csv_to_list, fmt_num, format_api_detail, normalize_symbol, short_error, to_plain
 
 
 def _extract_api_error(data: Any) -> str | None:
@@ -12,12 +15,10 @@ def _extract_api_error(data: Any) -> str | None:
         return None
 
     detail = data.get("detail")
-    if isinstance(detail, str) and detail.strip():
-        return detail.strip()
-    if isinstance(detail, dict):
-        detail_message = detail.get("message") or detail.get("error")
-        if isinstance(detail_message, str) and detail_message.strip():
-            return detail_message.strip()
+    message = format_api_detail(detail)
+    if message:
+        return message
+    if isinstance(detail, (dict, list)):
         return "API request failed"
 
     error = data.get("error")
@@ -33,6 +34,15 @@ def _call_safe(fn) -> dict[str, Any]:
         if api_error:
             return {"ok": False, "error": api_error, "data": data}
         return {"ok": True, "data": data}
+    except httpx.HTTPStatusError as exc:
+        try:
+            data = exc.response.json()
+        except ValueError:
+            data = None
+        api_error = _extract_api_error(data)
+        if api_error:
+            return {"ok": False, "error": api_error, "data": data}
+        return {"ok": False, "error": _friendly_report_error(exc)}
     except Exception as exc:  # pragma: no cover - thin safety net
         return {"ok": False, "error": _friendly_report_error(exc)}
 
@@ -168,25 +178,25 @@ def build_crypto_report(client: Any, symbol: str, *, days: int | None, from_: st
 
 
 def build_crypto_compare_report(client: Any, symbols: list[str], *, days: int | None, from_: str | None = None, to: str | None = None) -> dict[str, Any]:
-    normalized = [normalize_symbol(s) for s in symbols if s.strip()]
+    normalized = csv_to_list(",".join(symbols))
     period = _period_kwargs(days, from_, to)
     return {
         "kind": "crypto_compare",
         "symbols": normalized,
         **_period_metadata(days, from_, to),
-        "reddit_crypto_compare": _call_safe(lambda: client.crypto.compare(normalized, **period)),
+        "reddit_crypto_compare": _call_safe(lambda: compare_assets(client, "crypto", normalized, **period)),
     }
 
 
 def build_stock_compare_report(client: Any, tickers: list[str], *, days: int | None, from_: str | None = None, to: str | None = None) -> dict[str, Any]:
-    normalized = [normalize_symbol(s) for s in tickers if s.strip()]
+    normalized = csv_to_list(",".join(tickers))
     period = _period_kwargs(days, from_, to)
     return {
         "kind": "stock_compare",
         "tickers": normalized,
         **_period_metadata(days, from_, to),
-        "news": _call_safe(lambda: client.news.compare(normalized, **period)),
-        "reddit": _call_safe(lambda: client.reddit.compare(normalized, **period)),
+        "news": _call_safe(lambda: compare_assets(client, "news", normalized, **period)),
+        "reddit": _call_safe(lambda: compare_assets(client, "reddit", normalized, **period)),
         "x": _call_safe(lambda: client.x.compare(normalized, **period)),
         "polymarket": _call_safe(lambda: client.polymarket.compare(normalized, **period)),
     }

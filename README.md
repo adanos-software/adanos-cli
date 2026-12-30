@@ -2,14 +2,14 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/adanos-cli.svg)](https://pypi.org/project/adanos-cli/)
 
-`adanos-cli` is the command-line client for the [Adanos Market Sentiment API](https://api.adanos.com/docs).
+`adanos-cli` is the command-line client for the [Adanos Market Sentiment API](https://adanos.com/docs).
 
 It is built for three use cases:
 - traders who want fast stock and crypto sentiment reports
 - analysts who want repeatable CLI workflows
 - agents and automation that need stable JSON output
 
-The CLI is versioned independently from the API backend. It supports API 1.58.2 at `https://api.adanos.com/docs` and uses the published Python SDK under the hood.
+The CLI is versioned independently from the API backend. It uses the Python SDK and supports [API 1.60.1](https://adanos.com/docs).
 The default API host is `https://api.adanos.com`. Explicit `.org` or custom base URLs in saved settings, `ADANOS_BASE_URL`, or `--base-url` still take precedence.
 
 ## Install
@@ -228,7 +228,7 @@ adanos endpoint call sentiment.analyze --text "TSLA looks like a short squeeze s
 adanos endpoint call sentiment.analyze --text "Apple beats estimates while Tesla falls" --target Apple
 ```
 
-Polymarket uses Instrument Graph keys in API `1.55.0`: stocks, ADRs, and share classes of one company share a key; ETFs keep their own keys. Use `BRK`, `BNY`, or `EWG`, and keep venue suffixes returned by Search, such as `SAP.DE`. Find replacement keys with Search. For example, `BK` is now `BNY` and `DAX` is `EWG`. Stock detail and raw mentions return `404` for unknown keys and `503` when identity lookup is unavailable. On detail and raw mentions, share classes such as `BRK.B` or `BRK-B`, cashtags, and unknown suffixes return `422`. Compare normalizes cashtags and keeps unknown keys as zero-activity rows without a company name. A `null` compare `buzz_score` means unavailable data, not zero; `trend_history` can be absent. Raw `strike_price` is `null` for company-value or reported-figure thresholds, such as market capitalization or capex.
+Polymarket keeps separate keys for ETFs. A `null` comparison score means the score is unavailable. Raw `strike_price` is `null` for company-value or reported-figure thresholds, such as market capitalization or capex.
 
 Polymarket endpoint output includes both `market_count` for selected-window breadth and `current_market_count` for live-only active-market breadth.
 For API `1.45.1+`, Polymarket `top_mentions` in stock detail output are representative sentiment evidence, not a liquidity leaderboard. When market status is available, the CLI shows `market_status` alongside the evidence. For API `1.46.0+`, human summaries prefer `daily_trend[].bullish_pct` and `daily_trend[].bearish_pct` over deprecated positive/negative/neutral count fields.
@@ -367,12 +367,24 @@ adanos endpoint call reddit-stocks.trending.subreddits.tickers --from 2026-12-05
 adanos endpoint call reddit-crypto.trending.subreddits.tokens --from 2026-12-05 --to 2026-12-05 --subreddits cryptocurrency --limit 10
 ```
 
-## API 1.58.2 compatibility
+## API 1.60.1 compatibility
 
-News and Polymarket accept country-qualified listing symbols such as `SAP.DE` on detail, compare, and search. Use the canonical key in the response's `ticker` field for follow-up requests. Stock detail also returns `type` (`stock` or `etf`). Find replacement keys for retired suffixes with search. See the [country suffix list](https://adanos.com/ticker-database/country-suffixes/).
+X, News and Polymarket now use the same ticker for a company. A listing such as `GOOG` can return `GOOGL`. Use the response's `ticker` for later requests. Search also finds former symbols such as `BK` for `BNY` and lists the current holder first. News and Polymarket stock details also include `type` (`stock` or `etf`).
+
+- Use `BRK` for Berkshire on these three services. Share classes such as `BRK.B` return HTTP 422. Reddit Stocks still accepts share classes.
+- Listings work with or without a [country suffix](https://adanos.com/ticker-database/country-suffixes/), for example `SAP.DE`. Unknown or ambiguous symbols return 404 on detail and mentions. A temporary lookup failure returns 503.
+- Compare allows ten distinct spellings, ignoring case. `GOOG` and `goog` count once. `GOOG` and `GOOGL` count twice and share one result. Match rows by ticker.
+- The CLI drops one leading `$` from ticker and token arguments, including `endpoint call --ticker` and `--symbol`. It keeps the `$` in `MS$F`. The API rejects that spelling in a path and gives it a zero-activity row in a comparison. Search text stays unchanged.
+
+If you stored X tickers before API 1.60, search by company name to refresh them. For example, Airbus now uses `AIR.PA`. Refresh saved X history after the recount. Market Buzz now estimates the rest of the current UTC day from comparable weekdays or weekend days.
+
+```bash
+adanos endpoint call x-stocks.stock --ticker GOOG --days 1
+adanos endpoint call x-stocks.compare --tickers GOOG,GOOGL --days 1
+```
 
 ## API 1.57.0 behavior
 
 API 1.57.0 reports Buzz independently of sentiment. Compare Buzz within the same API version. Stored daily values can still use the earlier formula. Trending without qualifying rows returns an empty list. A null sentiment score or share means the API has no rating for that result. News can also return null scores and labels for individual mentions. Health counters can be null. X exposes `unique_authors` on trending, detail and compare. On Reddit Crypto `/market-sentiment`, read `active_symbols` for the number of active symbols. The deprecated `active_tickers` alias stays in the response with the same value.
 
-Search accepts 1 to 100 characters and matches single characters against exact symbols only. The maximum pagination offset is 2,147,483,647. Raw mentions return HTTP 404 for unsupported Reddit or X assets. For temporary lookup failures, handle HTTP 503. News and Polymarket Compare return a zero-activity row for an invalid entry and accept cashtags.
+Search accepts 1 to 100 characters and matches single characters against exact symbols only. The maximum pagination offset is 2,147,483,647. Raw mentions return HTTP 404 for unsupported Reddit or X assets. For temporary lookup failures, handle HTTP 503.
