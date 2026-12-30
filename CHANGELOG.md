@@ -7,6 +7,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [1.36.3] - 2026-12-30
+
 ### Changed
 
 - The CLI sends `from` and `to` dates only and no longer uses the deprecated `days` API parameter. `--days N` still selects the last N UTC days.
