@@ -28,19 +28,19 @@ def _isolate_config(tmp_path: Path, monkeypatch) -> None:
 
 
 class _RedditNS:
-    def trending(self, *, days: int = 1, limit: int = 20, offset: int = 0, type=None):
+    def trending(self, *, from_: str, to: str | None = None, limit: int = 20, offset: int = 0, type=None):
         return [
             {"ticker": "MSFT", "buzz_score": 80.0, "mentions": 120, "sentiment_score": 0.11},
             {"ticker": "AAPL", "buzz_score": 76.0, "mentions": 90, "sentiment_score": 0.08},
         ][:limit]
 
-    def compare(self, tickers, *, days: int = 7):
+    def compare(self, tickers, *, from_: str, to: str | None = None):
         rows = []
         for ticker in tickers:
             rows.append({"ticker": ticker, "buzz_score": 70.0, "mentions": 100, "sentiment_score": 0.1})
-        return {"period_days": days, "stocks": rows}
+        return {"period_days": 7, "stocks": rows}
 
-    def stock(self, ticker: str, *, days: int = 7):
+    def stock(self, ticker: str, *, from_: str, to: str | None = None):
         return {"ticker": ticker, "found": True, "buzz_score": 70.0, "trend": "rising", "mentions": 100, "sentiment_score": 0.1}
 
     def explain(self, ticker: str):
@@ -54,24 +54,24 @@ class _RedditNS:
             "results": [{"ticker": "MSFT", "name": "Microsoft Corporation"}][:limit],
         }
 
-    def trending_sectors(self, *, days: int = 1, limit: int = 20, offset: int = 0):
+    def trending_sectors(self, *, from_: str, to: str | None = None, limit: int = 20, offset: int = 0):
         return [{"sector": "Technology", "buzz_score": 82.0}]
 
-    def trending_countries(self, *, days: int = 1, limit: int = 20, offset: int = 0):
+    def trending_countries(self, *, from_: str, to: str | None = None, limit: int = 20, offset: int = 0):
         return [{"country": "United States", "buzz_score": 80.0}]
 
 
 class _NewsNS:
-    def trending(self, *, days: int = 1, limit: int = 20, offset: int = 0, type=None, source=None):
+    def trending(self, *, from_: str, to: str | None = None, limit: int = 20, offset: int = 0, type=None, source=None):
         return [
             {"ticker": "MSFT", "buzz_score": 74.0, "mentions": 80, "sentiment_score": 0.09},
             {"ticker": "AAPL", "buzz_score": 70.0, "mentions": 60, "sentiment_score": 0.05},
         ][:limit]
 
-    def compare(self, tickers, *, days: int = 7):
-        return {"period_days": days, "stocks": [{"ticker": t, "buzz_score": 72.0, "mentions": 85, "sentiment_score": 0.08} for t in tickers]}
+    def compare(self, tickers, *, from_: str, to: str | None = None):
+        return {"period_days": 7, "stocks": [{"ticker": t, "buzz_score": 72.0, "mentions": 85, "sentiment_score": 0.08} for t in tickers]}
 
-    def stock(self, ticker: str, *, days: int = 7):
+    def stock(self, ticker: str, *, from_: str, to: str | None = None):
         return {"ticker": ticker, "found": True, "buzz_score": 72.0, "trend": "stable", "mentions": 85, "sentiment_score": 0.08}
 
     def explain(self, ticker: str):
@@ -85,21 +85,21 @@ class _NewsNS:
             "results": [{"ticker": "MSFT", "name": "Microsoft Corporation"}][:limit],
         }
 
-    def trending_sectors(self, *, days: int = 1, limit: int = 20, offset: int = 0, source=None):
+    def trending_sectors(self, *, from_: str, to: str | None = None, limit: int = 20, offset: int = 0, source=None):
         return [{"sector": "Technology", "buzz_score": 75.0}]
 
-    def trending_countries(self, *, days: int = 1, limit: int = 20, offset: int = 0, source=None):
+    def trending_countries(self, *, from_: str, to: str | None = None, limit: int = 20, offset: int = 0, source=None):
         return [{"country": "United States", "buzz_score": 74.0}]
 
 
 class _XNS:
-    def trending(self, *, days: int = 1, limit: int = 20, offset: int = 0, type=None):
+    def trending(self, *, from_: str, to: str | None = None, limit: int = 20, offset: int = 0, type=None):
         return [{"ticker": "MSFT", "buzz_score": 84.0, "mentions": 300, "sentiment_score": 0.15}][:limit]
 
-    def compare(self, tickers, *, days: int = 7):
-        return {"period_days": days, "stocks": [{"ticker": t, "buzz_score": 82.0, "mentions": 200, "sentiment_score": 0.12} for t in tickers]}
+    def compare(self, tickers, *, from_: str, to: str | None = None):
+        return {"period_days": 7, "stocks": [{"ticker": t, "buzz_score": 82.0, "mentions": 200, "sentiment_score": 0.12} for t in tickers]}
 
-    def stock(self, ticker: str, *, days: int = 7):
+    def stock(self, ticker: str, *, from_: str, to: str | None = None):
         return {"ticker": ticker, "buzz_score": 82.0, "trend": "stable", "mentions": 200, "sentiment_score": 0.12}
 
     def explain(self, ticker: str):
@@ -115,13 +115,13 @@ class _XNS:
 
 
 class _PolymarketNS:
-    def trending(self, *, days: int = 1, limit: int = 20, offset: int = 0, type=None):
+    def trending(self, *, from_: str, to: str | None = None, limit: int = 20, offset: int = 0, type=None):
         return [{"ticker": "MSFT", "buzz_score": 79.0, "trade_count": 500, "sentiment_score": 0.2}][:limit]
 
-    def compare(self, tickers, *, days: int = 7):
-        return {"period_days": days, "stocks": [{"ticker": t, "buzz_score": 79.0, "trade_count": 500, "sentiment_score": 0.2} for t in tickers]}
+    def compare(self, tickers, *, from_: str, to: str | None = None):
+        return {"period_days": 7, "stocks": [{"ticker": t, "buzz_score": 79.0, "trade_count": 500, "sentiment_score": 0.2} for t in tickers]}
 
-    def stock(self, ticker: str, *, days: int = 7):
+    def stock(self, ticker: str, *, from_: str, to: str | None = None):
         return {
             "ticker": ticker,
             "found": True,
@@ -160,13 +160,13 @@ class _PolymarketNS:
 
 
 class _CryptoNS:
-    def trending(self, *, days: int = 1, limit: int = 20, offset: int = 0):
+    def trending(self, *, from_: str, to: str | None = None, limit: int = 20, offset: int = 0):
         return [{"symbol": "BTC", "buzz_score": 78.0, "mentions": 1000, "sentiment_score": 0.05, "total_upvotes": 5000}][:limit]
 
-    def compare(self, symbols, *, days: int = 7):
-        return {"period_days": days, "tokens": [{"symbol": s, "buzz_score": 78.0, "mentions": 1000, "sentiment_score": 0.05, "total_upvotes": 5000} for s in symbols]}
+    def compare(self, symbols, *, from_: str, to: str | None = None):
+        return {"period_days": 7, "tokens": [{"symbol": s, "buzz_score": 78.0, "mentions": 1000, "sentiment_score": 0.05, "total_upvotes": 5000} for s in symbols]}
 
-    def token(self, symbol: str, *, days: int = 7):
+    def token(self, symbol: str, *, from_: str, to: str | None = None):
         return {"symbol": symbol, "found": True, "buzz_score": 78.0, "mentions": 1000, "sentiment_score": 0.05}
 
     def search(self, query: str, *, limit: int = 20):
@@ -196,7 +196,7 @@ class _FakeClient:
 
 
 class _UnauthorizedReddit:
-    def trending(self, *, days: int = 1, limit: int = 20, offset: int = 0, type=None):
+    def trending(self, *, from_: str, to: str | None = None, limit: int = 20, offset: int = 0, type=None):
         request = httpx.Request("GET", "https://api.adanos.org/reddit/stocks/v1/trending")
         response = httpx.Response(401, json={"detail": "Invalid API key"}, request=request)
         raise httpx.HTTPStatusError("Unauthorized", request=request, response=response)
@@ -209,7 +209,7 @@ class _UnauthorizedClient(_FakeClient):
 
 
 class _BrokenNS:
-    def stock(self, ticker: str, *, days: int = 7):
+    def stock(self, ticker: str, *, from_: str, to: str | None = None):
         raise ConnectionRefusedError("[Errno 61] Connection refused")
 
     def explain(self, ticker: str):

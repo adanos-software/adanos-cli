@@ -9,7 +9,7 @@ import pytest
 
 from adanos_cli.endpoints import ENDPOINTS, endpoint_paths, invoke_endpoint
 from adanos_cli.nlp import parse_ask_intent
-from adanos_cli.utils import CliUsageError
+from adanos_cli.utils import CliUsageError, period_start
 
 
 NEWS_ENDPOINT_IDS = {
@@ -186,14 +186,14 @@ def test_invoke_endpoint_rejects_days_with_full_date_window() -> None:
         )
 
 
-def test_invoke_endpoint_market_sentiment_passes_days() -> None:
+def test_invoke_endpoint_turns_days_into_dates() -> None:
     class DummyNews:
         def __init__(self) -> None:
-            self.calls: list[int] = []
+            self.calls: list[dict] = []
 
-        def market_sentiment(self, *, days: int = 1) -> dict[str, int]:
-            self.calls.append(days)
-            return {"days": days}
+        def market_sentiment(self, **kwargs) -> dict:
+            self.calls.append(kwargs)
+            return {}
 
     class DummyClient:
         def __init__(self) -> None:
@@ -201,7 +201,17 @@ def test_invoke_endpoint_market_sentiment_passes_days() -> None:
 
     client = DummyClient()
     invoke_endpoint(client, "news-stocks.market-sentiment", Namespace(days=9, source=None))
-    assert client.news.calls == [9]
+    invoke_endpoint(client, "news-stocks.market-sentiment", Namespace(days=7, to="2026-03-01", source=None))
+    assert client.news.calls == [
+        {"from_": period_start(9)},
+        {"from_": "2026-02-23", "to": "2026-03-01"},
+    ]
+
+
+@pytest.mark.parametrize(("days", "to"), [(0, None), (7, "2026-02-30"), (10**9, None)])
+def test_period_start_rejects_impossible_windows(days: int, to: str | None) -> None:
+    with pytest.raises(CliUsageError):
+        period_start(days, to)
 
 
 def test_invoke_endpoint_x_explain_passes_ticker() -> None:
@@ -245,18 +255,18 @@ def test_invoke_endpoint_sentiment_analyze_passes_text() -> None:
 def test_invoke_endpoint_raw_mentions_passes_params() -> None:
     class DummyReddit:
         def __init__(self) -> None:
-            self.calls: list[tuple[str, int, int, int, bool]] = []
+            self.calls: list[tuple[str, str, int, int, bool]] = []
 
         def mentions(
             self,
             ticker: str,
             *,
-            days: int = 7,
+            from_: str,
             limit: int = 100,
             offset: int = 0,
             include_inherited: bool = False,
         ) -> dict[str, str]:
-            self.calls.append((ticker, days, limit, offset, include_inherited))
+            self.calls.append((ticker, from_, limit, offset, include_inherited))
             return {"ticker": ticker}
 
     class DummyClient:
@@ -270,7 +280,7 @@ def test_invoke_endpoint_raw_mentions_passes_params() -> None:
         Namespace(ticker="TSLA", days=14, limit=25, offset=50, include_inherited=True, source=None),
     )
     assert result == {"ticker": "TSLA"}
-    assert client.reddit.calls == [("TSLA", 14, 25, 50, True)]
+    assert client.reddit.calls == [("TSLA", period_start(14), 25, 50, True)]
 
 
 def test_invoke_endpoint_root_health_uses_raw_sdk_http() -> None:

@@ -9,7 +9,7 @@ from argparse import Namespace
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from .utils import CliUsageError, csv_to_list, normalize_symbol
+from .utils import CliUsageError, csv_to_list, normalize_symbol, period_start
 
 
 @dataclass(frozen=True)
@@ -38,13 +38,13 @@ def _period_kwargs(args: Namespace, *, default_days: int | None) -> dict[str, An
     from_value = getattr(args, "from_", None)
     to_value = getattr(args, "to", None)
     days = getattr(args, "days", None)
-    if days is not None and from_value and to_value:
-        raise CliUsageError("Use either --days or --from/--to; do not combine --days with both --from and --to.")
+    if days is not None and from_value:
+        raise CliUsageError("Use either --days or --from; do not combine --days with --from.")
     if days is None and not from_value and not to_value:
         days = default_days
     kwargs: dict[str, Any] = {}
     if days is not None:
-        kwargs["days"] = days
+        kwargs["from_"] = period_start(days, to_value)
     if from_value:
         kwargs["from_"] = from_value
     if to_value:

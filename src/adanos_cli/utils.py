@@ -4,11 +4,23 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 
 class CliUsageError(ValueError):
     """Raised when command arguments are invalid."""
+
+
+def period_start(days: int, to: str | None = None) -> str:
+    """Return the first UTC day of a window of ``days`` days that ends on ``to`` or today."""
+    if days < 1:
+        raise CliUsageError("--days must be at least 1.")
+    try:
+        end = date.fromisoformat(to) if to else datetime.now(timezone.utc).date()
+        return (end - timedelta(days=days - 1)).isoformat()
+    except (ValueError, OverflowError) as exc:
+        raise CliUsageError("Use --to as YYYY-MM-DD and a --days value the calendar allows.") from exc
 
 
 class CliRuntimeError(RuntimeError):

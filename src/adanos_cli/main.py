@@ -1940,7 +1940,7 @@ def _add_period_args(parser: argparse.ArgumentParser, *, default_days: int) -> N
         "--days",
         type=int,
         default=None,
-        help=f"Legacy lookback shorthand in days (default: {default_days}; prefer --from/--to)",
+        help=f"Last N UTC days, ending on --to or today (default: {default_days})",
     )
 
 
@@ -1948,8 +1948,8 @@ def _period_from_args(args: Namespace) -> dict[str, Any]:
     days = getattr(args, "days", None)
     from_ = getattr(args, "from_", None)
     to = getattr(args, "to", None)
-    if days is not None and from_ and to:
-        raise CliUsageError("Use either --days or --from/--to; do not combine --days with both --from and --to.")
+    if days is not None and from_:
+        raise CliUsageError("Use either --days or --from; do not combine --days with --from.")
     return {
         "days": days,
         "from_": from_,

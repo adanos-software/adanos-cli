@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 
 from .endpoints import compare_assets
-from .utils import csv_to_list, fmt_num, format_api_detail, normalize_symbol, short_error, to_plain
+from .utils import csv_to_list, fmt_num, format_api_detail, normalize_symbol, period_start, short_error, to_plain
 
 
 def _extract_api_error(data: Any) -> str | None:
@@ -131,8 +131,8 @@ def _period_kwargs(days: int | None, from_: str | None, to: str | None, *, defau
         days = default_days
     kwargs: dict[str, Any] = {}
     if days is not None:
-        kwargs["days"] = days
-    if from_:
+        kwargs["from_"] = period_start(days, to)
+    elif from_:
         kwargs["from_"] = from_
     if to:
         kwargs["to"] = to
@@ -140,12 +140,9 @@ def _period_kwargs(days: int | None, from_: str | None, to: str | None, *, defau
 
 
 def _period_metadata(days: int | None, from_: str | None, to: str | None, *, default_days: int = 7) -> dict[str, Any]:
-    kwargs = _period_kwargs(days, from_, to, default_days=default_days)
-    return {
-        "days": kwargs.get("days"),
-        "from": kwargs.get("from_"),
-        "to": kwargs.get("to"),
-    }
+    if days is None and not from_ and not to:
+        days = default_days
+    return {"days": days, "from": from_, "to": to}
 
 
 def build_stock_report(client: Any, ticker: str, *, days: int | None, from_: str | None = None, to: str | None = None) -> dict[str, Any]:
